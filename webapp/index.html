@@ -120,6 +120,35 @@
   .bars { display: flex; align-items: center; gap: 3px; height: 46px; }
   .bars i { flex: 1; border-radius: 2px; display: block; }
 
+  /* сводка индикаторов */
+  .summary { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 14px; margin-bottom: 10px; }
+  .sum-row { display: flex; justify-content: space-between; text-align: center; margin-bottom: 12px; }
+  .sum-row div b { display: block; font-size: 22px; font-weight: 700; }
+  .sum-row div span { color: var(--muted); font-size: 11px; }
+  .meter { position: relative; height: 8px; border-radius: 4px;
+    background: linear-gradient(90deg, var(--red), #3a4152 50%, var(--green)); }
+  .meter i { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px;
+    border-radius: 2px; background: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,.15);
+    transition: left .6s ease; }
+  .meter-l { display: flex; justify-content: space-between; color: var(--muted);
+    font-size: 11px; margin-top: 6px; }
+  .groups { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .ind-list { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    overflow: hidden; margin-bottom: 18px; }
+  .ind-group { padding: 9px 14px 5px; color: var(--muted); font-size: 11px; text-transform: uppercase;
+    letter-spacing: .6px; border-top: 1px solid var(--line); }
+  .ind-group:first-child { border-top: 0; }
+  .ind { display: flex; align-items: center; gap: 10px; padding: 7px 14px; font-size: 13px; }
+  .ind .nm { flex: none; width: 128px; }
+  .ind .tx { color: var(--muted); font-size: 12px; flex: 1; min-width: 0; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; }
+  .ind .vb { flex: none; width: 46px; height: 6px; border-radius: 3px; background: #232b3a;
+    position: relative; overflow: hidden; }
+  .ind .vb i { position: absolute; top: 0; bottom: 0; }
+  .toggle { display: block; width: 100%; padding: 11px; background: none; border: 0;
+    border-top: 1px solid var(--line); color: var(--green); font: inherit; font-weight: 600; cursor: pointer; }
+
   /* статистика */
   .stats { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
     padding: 14px; margin-bottom: 10px; display: flex; gap: 14px; align-items: center; }
@@ -210,6 +239,19 @@
   <div class="tile"><div class="label">MACD · Bollinger · Stoch</div>
     <div class="val" id="tMacd">—</div><div class="viz" id="tMisc" style="color:var(--muted);font-size:12px;line-height:1.5">—</div></div>
 </div>
+
+<div class="section-title"><h3>Все индикаторы</h3><span id="indCount"></span></div>
+<div class="summary">
+  <div class="sum-row">
+    <div><b class="down num" id="sSell">—</b><span>вниз</span></div>
+    <div><b class="num" id="sNeu" style="color:var(--muted)">—</b><span>нейтрально</span></div>
+    <div><b class="up num" id="sBuy">—</b><span>вверх</span></div>
+  </div>
+  <div class="meter"><i id="meterMark" style="left:50%"></i></div>
+  <div class="meter-l"><span>Сильно вниз</span><span>Нейтрально</span><span>Сильно вверх</span></div>
+  <div class="groups" id="groups"></div>
+</div>
+<div class="ind-list" id="indList"><div class="empty">Нажми кнопку анализа</div></div>
 
 <div class="section-title" id="histAnchor"><h3>Проверка сигналов</h3><span>реальные результаты</span></div>
 <div class="stats">
@@ -345,6 +387,7 @@ function showSignal(s) {
   meta(); countdown = setInterval(meta, 1000);
   if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred(up || dn ? 'success' : 'warning');
   renderReadings(s.readings);
+  renderIndicators(s.readings);
 }
 
 /* ---------- плитки ---------- */
@@ -402,6 +445,37 @@ function renderReadings(r) {
   $('tMisc').innerHTML = `Bollinger: ${bb}<br>Stochastic: <span class="num">${r.stoch}</span>`;
 }
 
+/* ---------- сводка всех индикаторов ---------- */
+let indOpen = false, lastReadings = null;
+function voteBar(v) {
+  const w = Math.abs(v) * 50, c = v >= 0 ? 'var(--green)' : 'var(--red)';
+  return `<span class="vb"><i style="left:${v >= 0 ? 50 : 50 - w}%;width:${w}%;background:${c}"></i></span>`;
+}
+function renderIndicators(r) {
+  if (!r || !r.indicators) return;
+  lastReadings = r;
+  const s = r.summary;
+  $('sBuy').textContent = s.buy; $('sSell').textContent = s.sell; $('sNeu').textContent = s.neutral;
+  $('indCount').textContent = `${r.indicators.length} шт · режим: ${r.regime.name}, ADX ${r.regime.adx}`;
+  $('meterMark').style.left = (50 + Math.max(-1, Math.min(1, r.score * 1.6)) * 50) + '%';
+  $('groups').innerHTML = Object.entries(r.groups).map(([g, v]) =>
+    `<span class="badge ${v > .1 ? 'b-up' : v < -.1 ? 'b-down' : 'b-mid'}">${r.group_names[g]} ${v > .1 ? '↑' : v < -.1 ? '↓' : '→'}</span>`).join('');
+  const byGroup = {};
+  r.indicators.forEach(i => (byGroup[i.group] = byGroup[i.group] || []).push(i));
+  let html = '', shown = 0;
+  for (const [g, list] of Object.entries(byGroup)) {
+    if (!indOpen && shown >= 8) break;
+    html += `<div class="ind-group">${r.group_names[g]}</div>`;
+    for (const i of list) {
+      if (!indOpen && shown >= 8) break;
+      html += `<div class="ind"><span class="nm">${i.name}</span><span class="tx">${i.text}</span>${voteBar(i.vote)}</div>`;
+      shown++;
+    }
+  }
+  html += `<button class="toggle" onclick="indOpen=!indOpen;renderIndicators(lastReadings)">${indOpen ? 'Свернуть' : 'Показать все ' + r.indicators.length}</button>`;
+  $('indList').innerHTML = html;
+}
+
 /* ---------- статистика ---------- */
 async function loadStats() {
   let st;
@@ -442,8 +516,27 @@ function mockSignal() {
       momentum: Array.from({ length: 12 }, () => +(Math.random() * 6 - 3).toFixed(2)),
       rsi: +(Math.random() * 60 + 20).toFixed(1), stoch: +(Math.random() * 100).toFixed(1),
       macd: Math.random() > .5 ? 'bull' : 'bear', bollinger: ['low', 'mid', 'high'][Math.floor(Math.random() * 3)],
+      ...mockIndicators(dir),
     },
   });
+}
+function mockIndicators(dir) {
+  const names = { trend: ['EMA 9/21','EMA 50','SMA лента 5-30','MACD 12/26/9','ADX / DMI 14','Parabolic SAR','Supertrend 10/3','Ichimoku','Aroon 25','Vortex 14','TRIX 15','Heikin Ashi','Лин. регрессия 20'],
+    momentum: ['ROC 10','Momentum 10','Awesome Osc.','Bulls/Bears Power','Импульс 3 свечей'],
+    osc: ['RSI 14','Stochastic 14/3','Stoch RSI','CCI 20','Williams %R','Ultimate Osc.','DeMarker 14','Дивергенция RSI'],
+    vol: ['Bollinger 20/2','Keltner 20/2','Donchian 20','Squeeze','Pivot Points'], pattern: ['Свечные паттерны'] };
+  const bias = dir === 'UP' ? .35 : dir === 'DOWN' ? -.35 : 0, inds = [], groups = {};
+  for (const [g, list] of Object.entries(names)) {
+    let sum = 0;
+    for (const n of list) { const v = Math.max(-1, Math.min(1, +(bias + Math.random() * 1.6 - .8).toFixed(2))); sum += v;
+      inds.push({ name: n, group: g, vote: v, text: v > .2 ? 'за рост' : v < -.2 ? 'за падение' : 'нейтрально' }); }
+    groups[g] = +(sum / list.length).toFixed(2);
+  }
+  const score = Object.values(groups).reduce((a, b) => a + b, 0) / 5;
+  return { indicators: inds, groups, score, regime: { name: 'смешанный', adx: 21.4 },
+    group_names: { trend: 'Тренд', momentum: 'Импульс', osc: 'Осцилляторы', vol: 'Волатильность', pattern: 'Свечные паттерны' },
+    summary: { buy: inds.filter(i => i.vote >= .2).length, sell: inds.filter(i => i.vote <= -.2).length,
+               neutral: inds.filter(i => Math.abs(i.vote) < .2).length } };
 }
 function mockStats() { return { total: 0, wins: 0, winrate: null, recent: [] }; }
 

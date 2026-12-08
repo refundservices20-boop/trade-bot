@@ -90,7 +90,7 @@ async def do_signal(c: CallbackQuery):
     period = TIMEFRAMES[tf]
     await c.answer("Анализирую…")
     try:
-        candles = await source.candles(pair, period, 100)
+        candles = await source.candles(pair, period, 150)
         sig = analyze(candles)
     except Exception as e:
         logging.exception("analysis failed")

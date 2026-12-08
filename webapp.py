@@ -55,7 +55,7 @@ def make_app(source, tracker, pairs, bot_token: str, dev: bool = False) -> web.A
             raise web.HTTPBadRequest(text="bad pair/tf")
         period = TIMEFRAMES[tf]
         try:
-            sig = analyze(await source.candles(pair, period, 100))
+            sig = analyze(await source.candles(pair, period, 150))
         except Exception as e:
             logging.exception("analysis failed")
             return web.json_response({"error": str(e)}, status=502)
