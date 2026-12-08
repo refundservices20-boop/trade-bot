@@ -59,7 +59,7 @@
   }
   .tfs { display: flex; gap: 6px; margin-bottom: 10px; }
   .tf {
-    flex: 1; text-align: center; padding: 9px 0; border-radius: 12px;
+    flex: 1; text-align: center; padding: 9px 0; font-size: 13px; white-space: nowrap; border-radius: 12px;
     background: var(--card); border: 1px solid var(--line); color: var(--muted);
     font-weight: 600; cursor: pointer;
   }
@@ -235,13 +235,13 @@ const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor('#07090f'); tg.setBackgroundColor('#07090f'); } catch (e) {} }
 
 const $ = id => document.getElementById(id);
-const TF_NAMES = { '1m': '1 мин', '3m': '3 мин', '5m': '5 мин' };
+const TF_NAMES = { '15s': '15 сек', '30s': '30 сек', '1m': '1 мин', '3m': '3 мин', '5m': '5 мин' };
 const CUR = { EUR:'EU', USD:'US', GBP:'GB', JPY:'JP', AUD:'AU', CAD:'CA', CHF:'CH', NZD:'NZ' };
 const STEPS = ['Загружаю свечи', 'Тренд EMA 9/21', 'RSI и Stochastic', 'MACD',
                'Полосы Боллинджера', 'Импульс свечей', 'Считаю итог'];
 
 let pairs = ['EURUSD_otc','GBPUSD_otc','USDJPY_otc','AUDCAD_otc','EURJPY_otc','AUDUSD_otc','USDCHF_otc','EURGBP_otc'];
-let pair = pairs[0], tf = '1m', demo = false, busy = false, countdown = null;
+let pair = pairs[0], tf = '15s', demo = false, busy = false, countdown = null;
 
 async function api(path) {
   const r = await fetch(path, { headers: { 'X-Init-Data': tg ? tg.initData : '' } });
@@ -308,7 +308,7 @@ async function runAnalysis() {
     $('heroSub').textContent = `${STEPS[i]} · шаг ${i + 1} из ${STEPS.length}`;
     $('ringText').textContent = Math.round((i + 1) / STEPS.length * 100) + '%';
     setRing((i + 1) / STEPS.length * 100);
-    await new Promise(r => setTimeout(r, 320));
+    await new Promise(r => setTimeout(r, tf.endsWith('s') ? 70 : 320));  // на коротких ТФ не тратим время
   }
 
   let s;
@@ -340,7 +340,7 @@ function showSignal(s) {
     const left = Math.max(0, end - Math.floor(Date.now() / 1000));
     $('heroMeta').innerHTML = `<span>Цена <b class="num">${s.price.toFixed(5)}</b></span>` +
       (up || dn ? `<span>Проверка через <b class="num">${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}</b></span>` : '');
-    if (left === 0 && (up || dn)) { clearInterval(countdown); setTimeout(loadStats, 6000); }
+    if (left === 0 && (up || dn)) { clearInterval(countdown); setTimeout(loadStats, 2500); }
   };
   meta(); countdown = setInterval(meta, 1000);
   if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred(up || dn ? 'success' : 'warning');
@@ -433,7 +433,7 @@ function mockSignal() {
   const strength = Math.floor(Math.random() * 80) + 10;
   const dir = strength < 20 ? 'NEUTRAL' : Math.random() > .5 ? 'UP' : 'DOWN';
   return Promise.resolve({
-    pair, tf, expiry: { '1m': 60, '3m': 180, '5m': 300 }[tf], direction: dir, strength, price: p,
+    pair, tf, expiry: { '15s': 15, '30s': 30, '1m': 60, '3m': 180, '5m': 300 }[tf], direction: dir, strength, price: p,
     time: Math.floor(Date.now() / 1000),
     readings: {
       trend: { dir: sp[29] > sp[20] ? 'up' : 'down', spark: sp },

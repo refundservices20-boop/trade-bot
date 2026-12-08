@@ -12,7 +12,7 @@ from aiohttp import web
 from analysis import analyze
 
 STATIC = Path(__file__).parent / "webapp"
-TIMEFRAMES = {"1m": 60, "3m": 180, "5m": 300}
+TIMEFRAMES = {"15s": 15, "30s": 30, "1m": 60, "3m": 180, "5m": 300}
 
 
 def check_init_data(init_data: str, bot_token: str) -> int | None:

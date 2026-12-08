@@ -15,16 +15,18 @@ from tracker import Tracker
 load_dotenv()
 BOT_TOKEN = os.environ["BOT_TOKEN"]
 PO_SSID = os.getenv("PO_SSID") or None
-WEBAPP_URL = os.getenv("WEBAPP_URL") or None   # https-адрес Mini App
+WEBAPP_URL = (os.getenv("WEBAPP_URL") or "").strip().rstrip("/") or None  # https-адрес Mini App
+if WEBAPP_URL and not WEBAPP_URL.startswith("https://"):
+    WEBAPP_URL = "https://" + WEBAPP_URL.removeprefix("http://")
 WEB_PORT = int(os.getenv("PORT") or os.getenv("WEB_PORT", "8080"))  # PORT задают хостинги
 DEV = os.getenv("DEV") == "1"                  # без проверки initData (для браузера)
 
 PAIRS = ["EURUSD_otc", "GBPUSD_otc", "USDJPY_otc", "AUDCAD_otc",
          "EURJPY_otc", "AUDUSD_otc", "USDCHF_otc", "EURGBP_otc"]
-TIMEFRAMES = {"1m": 60, "3m": 180, "5m": 300}
+TIMEFRAMES = {"15s": 15, "30s": 30, "1m": 60, "3m": 180, "5m": 300}
 
 source = make_source(PO_SSID)
-tracker = Tracker()
+tracker = Tracker(os.getenv("DB_PATH", "signals.db"))
 dp = Dispatcher()
 
 ARROWS = {"UP": "🟢 ВВЕРХ", "DOWN": "🔴 ВНИЗ", "NEUTRAL": "⚪️ НЕТ СИГНАЛА"}
@@ -45,7 +47,7 @@ def tf_kb(pair):
     for name in TIMEFRAMES:
         kb.button(text=name, callback_data=f"s:{pair}:{name}")
     kb.button(text="« Пары", callback_data="back")
-    kb.adjust(3, 1)
+    kb.adjust(5, 1)
     return kb.as_markup()
 
 
@@ -108,7 +110,7 @@ async def do_signal(c: CallbackQuery):
 
 
 async def checker(bot: Bot):
-    """Раз в 5 секунд проверяет сигналы, у которых вышло время."""
+    """Раз в секунду проверяет сигналы, у которых вышло время."""
     while True:
         for sig_id, chat_id, asset, direction, strength, entry in tracker.due():
             try:
@@ -121,7 +123,7 @@ async def checker(bot: Bot):
             await bot.send_message(
                 chat_id, f"{icon} {asset} {direction} ({strength}%): "
                          f"{entry:.5f} → {exit_price:.5f} — {res}")
-        await asyncio.sleep(5)
+        await asyncio.sleep(1)
 
 
 async def main():
